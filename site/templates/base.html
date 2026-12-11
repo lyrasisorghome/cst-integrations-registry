@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · CST Integrations Registry</title>
+  <meta name="description" content="{% block description %}A community registry of real-world integrations involving the Lyrasis Community Supported Technologies.{% endblock %}">
+  <link rel="canonical" href="{{ canonical_url }}">
+  <link rel="icon" href="{{ root }}assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ root }}assets/site.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="site-name" href="{{ root or './' }}">CST Integrations Registry</a>
+      <nav aria-label="Main">
+        <ul>
+          <li><a href="{{ root or './' }}"{% if page == 'search' %} aria-current="page"{% endif %}>Search</a></li>
+          <li><a href="{{ root }}about/"{% if page == 'about' %} aria-current="page"{% endif %}>About</a></li>
+          <li><a href="{{ root }}contribute/"{% if page == 'contribute' %} aria-current="page"{% endif %}>Contribute</a></li>
+          <li><a class="button button-light" href="{{ issue_form_url }}">Submit an integration</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+{% block main %}{% endblock %}
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>A community registry from the Lyrasis Organizational Home for Community Supported Technologies.</p>
+      <p><a href="{{ config.repository_url }}">Source and records on GitHub</a> · <a href="{{ root }}index.json">Download all records (JSON)</a> · <a href="{{ root }}schema.json">Record schema</a></p>
+    </div>
+  </footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

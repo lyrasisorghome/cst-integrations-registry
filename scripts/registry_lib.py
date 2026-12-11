@@ -102,7 +102,7 @@ def load_vocabularies(path=VOCAB_PATH):
         errors.append("default_team: must be a non-empty string")
 
     statuses = data.get("statuses_values", [])
-    for key in ("index_exclude_statuses", "form_exclude_statuses"):
+    for key in ("index_exclude_statuses", "page_exclude_statuses", "form_exclude_statuses"):
         excluded = data.get(key, [])
         if not isinstance(excluded, list):
             errors.append(f"{key}: must be a list")
@@ -125,9 +125,10 @@ def load_config(path=CONFIG_PATH):
         raise RegistryError(f"{Path(path).name}: expected a mapping at the top level")
 
     errors = []
-    base_url = data.get("base_url")
-    if not (isinstance(base_url, str) and base_url.startswith(("http://", "https://")) and not base_url.endswith("/")):
-        errors.append("base_url: must be an http(s) URL without a trailing slash")
+    for key in ("base_url", "repository_url"):
+        url = data.get(key)
+        if not (isinstance(url, str) and url.startswith(("http://", "https://")) and not url.endswith("/")):
+            errors.append(f"{key}: must be an http(s) URL without a trailing slash")
     similarity = data.get("duplicate_title_similarity")
     if isinstance(similarity, bool) or not isinstance(similarity, (int, float)) or not 0 < similarity <= 1:
         errors.append("duplicate_title_similarity: must be a number between 0 and 1")

@@ -12,13 +12,13 @@ The registry runs entirely on GitHub. There is no separate server or database.
 
 - **Records** are YAML files, one per integration scenario, stored in `registry/scenarios/`.
 - **A JSON Schema** (`registry/schema.json`) defines the required and optional fields. Controlled vocabularies (systems, integration types, protocols, statuses) live in `registry/vocabularies.yaml`, and administrators can edit them without changing code.
-- **GitHub Actions** validate every submission against the schema, assign each record a stable UUID, flag likely duplicates (as warnings, never blocks), and rebuild `registry/index.json` when changes are merged.
-- **A search site on GitHub Pages** reads `index.json`. Users can filter records by source system, target system, integration type, protocol, and status, search by keyword or UUID, and open a full detail page for any record.
+- **GitHub Actions** validate every submission against the schema, assign each record a stable UUID, flag likely duplicates (as warnings, never blocks), and rebuild the search site and its `index.json` when changes are merged.
+- **A search site on GitHub Pages** at [cstir.lyrasis.org](https://cstir.lyrasis.org) is built from the records. Users can filter records by source system, target system, integration type, protocol, and status, search by keyword or UUID, and open a full detail page for any record.
 - **Nothing is deleted.** Records marked Retired or Recalled drop out of the default search results but stay in the repository, and the git history serves as the record's audit trail.
 
 ## Finding an integration
 
-Use the registry search site to filter and browse records. No account is needed. Developers who want the raw data can download `registry/index.json` directly.
+Use the [registry search site](https://cstir.lyrasis.org) to filter and browse records. No account is needed. Developers who want the raw data can download every published record as [`index.json`](https://cstir.lyrasis.org/index.json), and the record schema as [`schema.json`](https://cstir.lyrasis.org/schema.json).
 
 ## Contributing an integration
 
