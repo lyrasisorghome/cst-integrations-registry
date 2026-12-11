@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}Find an integration{% endblock %}
+{% block main %}
+    <h1>Find an integration</h1>
+    <p class="lede">Real-world integrations involving ArchivesSpace, DSpace, CollectionSpace, VIVO, and Fedora, shared by the institutions that built them.</p>
+
+    <noscript><p class="notice">Searching and filtering need JavaScript. Every integration is listed below.</p></noscript>
+
+    <form id="search-form" class="search-form" role="search" aria-label="Integrations" hidden>
+      <div class="field field-wide">
+        <label for="q">Keywords or record ID</label>
+        <input id="q" name="q" type="search" autocomplete="off">
+      </div>
+{% for param, field, label, options in filters %}
+      <div class="field">
+        <label for="filter-{{ param }}">{{ label }}</label>
+        <select id="filter-{{ param }}" name="{{ param }}" data-field="{{ field }}">
+          <option value="">Any</option>
+{% for option in options %}
+          <option>{{ option }}</option>
+{% endfor %}
+        </select>
+      </div>
+{% endfor %}
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          <option value="">Newest</option>
+          <option value="updated">Recently updated</option>
+          <option value="title">Title (A–Z)</option>
+        </select>
+      </div>
+      <div class="field field-actions">
+        <button type="reset" class="button button-secondary">Clear filters</button>
+      </div>
+    </form>
+
+    <h2 class="visually-hidden">Results</h2>
+    <p id="result-count" class="result-count" role="status">
+{% if records %}
+      {{ records | length }} integration{{ '' if records | length == 1 else 's' }}
+{% endif %}
+    </p>
+{% if records %}
+    <ol id="results" class="results">
+{% for record in records %}
+      <li class="result" data-id="{{ record.id }}">
+        <h3 class="result-title"><a href="scenarios/{{ record.id }}/">{{ record.title }}</a></h3>
+        <p class="result-systems">
+          <span class="visually-hidden">From</span> {{ record.source_system | join(", ") }}
+          <span class="arrow" aria-hidden="true">→</span><span class="visually-hidden">to</span>
+          {{ record.target_system | join(", ") }}
+        </p>
+        <p class="result-meta">
+          <span class="badge status-{{ record.status | lower }}">{{ record.status }}</span>
+{% if record.flagged %}
+          <span class="badge flagged">Under review</span>
+{% endif %}
+          <span>{{ record.integration_type }}</span>
+          <span>{{ record.protocol | join(", ") }}</span>
+          <span>{{ record.submitted_by }}</span>
+        </p>
+      </li>
+{% endfor %}
+    </ol>
+{% endif %}
+    <div id="no-results" class="empty"{% if records %} hidden{% endif %}>
+{% if records %}
+      <p><strong>No integrations match.</strong> Try fewer filters or different keywords.</p>
+{% else %}
+      <p><strong>No integrations have been published yet.</strong></p>
+{% endif %}
+      <p>Know of one that's missing? <a href="{{ issue_form_url }}">Submit an integration</a>.</p>
+    </div>
+{% endblock %}
+{% block scripts %}
+  <script id="search-data" type="application/json">{{ search_data | tojson }}</script>
+  <script type="module" src="assets/search.js"></script>
+{% endblock %}

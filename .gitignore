@@ -8,3 +8,6 @@ __pycache__/
 
 # Build output; published by the site workflow, not committed
 registry/index.json
+
+# Website build output; built and deployed by the Pages workflow
+_site/
