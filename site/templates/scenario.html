@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% macro link(url) %}<a href="{{ url }}" rel="nofollow ugc">{{ url }}</a>{% endmacro %}
+{% block title %}{{ record.title }}{% endblock %}
+{% block description %}{{ record.source_system | join(", ") }} to {{ record.target_system | join(", ") }} ({{ record.integration_type }}), submitted by {{ record.submitted_by }}.{% endblock %}
+{% block main %}
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../">Search</a></nav>
+    <article class="record">
+      <header class="record-header">
+        <h1>{{ record.title }}</h1>
+        <p class="result-meta">
+          <span class="badge status-{{ record.status | lower }}">{{ record.status }}</span>
+          <span>Submitted by {{ record.submitted_by }}</span>
+        </p>
+      </header>
+
+{% if record.status == "Retired" %}
+      <p class="notice notice-warning">This integration is <strong>retired</strong>. It's kept for reference and no longer appears in search results.</p>
+{% elif record.status == "Deprecated" %}
+      <p class="notice notice-warning">This integration is <strong>deprecated</strong>: it was in use but is no longer maintained.</p>
+{% endif %}
+{% if record.flagged %}
+      <p class="notice notice-warning">This record is <strong>under review</strong> by the registry administrators for accuracy or policy issues.</p>
+{% endif %}
+
+      <dl class="summary">
+        <div><dt>Source system{{ 's' if record.source_system | length > 1 }}</dt><dd>{{ record.source_system | join(", ") }}</dd></div>
+        <div><dt>Target system{{ 's' if record.target_system | length > 1 }}</dt><dd>{{ record.target_system | join(", ") }}</dd></div>
+        <div><dt>Integration type</dt><dd>{{ record.integration_type }}</dd></div>
+        <div><dt>Protocol{{ 's' if record.protocol | length > 1 }}</dt><dd>{{ record.protocol | join(", ") }}</dd></div>
+      </dl>
+
+      <section aria-labelledby="h-description">
+        <h2 id="h-description">Description</h2>
+        <div class="prose">{{ markdown(record.description) | safe }}</div>
+      </section>
+{% if record.prerequisites %}
+
+      <section aria-labelledby="h-prerequisites">
+        <h2 id="h-prerequisites">Prerequisites</h2>
+        <div class="prose">{{ markdown(record.prerequisites) | safe }}</div>
+      </section>
+{% endif %}
+{% if record.configuration_notes %}
+
+      <section aria-labelledby="h-configuration">
+        <h2 id="h-configuration">Configuration notes</h2>
+        <div class="prose">{{ markdown(record.configuration_notes) | safe }}</div>
+      </section>
+{% endif %}
+{% set links = [
+  ("Code repository", record.code_repository_url),
+  ("Documentation", record.documentation_url),
+  ("Related specification", record.related_spec_url),
+  ("Source system profile", record.source_system_profile),
+  ("Target system profile", record.target_system_profile),
+] | selectattr(1) | list %}
+{% if links %}
+
+      <section aria-labelledby="h-links">
+        <h2 id="h-links">Links</h2>
+        <dl class="details">
+{% for label, url in links %}
+          <div><dt>{{ label }}</dt><dd>{{ link(url) }}</dd></div>
+{% endfor %}
+        </dl>
+      </section>
+{% endif %}
+{% if related %}
+
+      <section aria-labelledby="h-related">
+        <h2 id="h-related">Related integrations</h2>
+        <ul>
+{% for rid, other in related %}
+{% if other %}
+          <li><a href="../{{ rid }}/">{{ other.title }}</a></li>
+{% else %}
+          <li>{{ rid }} (not published)</li>
+{% endif %}
+{% endfor %}
+        </ul>
+      </section>
+{% endif %}
+
+      <section aria-labelledby="h-details">
+        <h2 id="h-details">Record details</h2>
+        <dl class="details">
+{% if record.min_system_versions %}
+          <div><dt>Minimum versions tested</dt><dd>{{ record.min_system_versions | join(", ") }}</dd></div>
+{% endif %}
+{% if record.def_system_versions %}
+          <div><dt>Main versions in use</dt><dd>{{ record.def_system_versions | join(", ") }}</dd></div>
+{% endif %}
+{% if record.last_verified_date %}
+          <div><dt>Last verified</dt><dd><time datetime="{{ record.last_verified_date }}">{{ record.last_verified_date | date }}</time></dd></div>
+{% endif %}
+          <div><dt>Submitted</dt><dd><time datetime="{{ record.submitted_date }}">{{ record.submitted_date | date }}</time></dd></div>
+{% if record.updated_date != record.submitted_date %}
+          <div><dt>Updated</dt><dd><time datetime="{{ record.updated_date }}">{{ record.updated_date | date }}</time>{% if record.edited_by %} by {{ record.edited_by }}{% endif %}</dd></div>
+{% endif %}
+{% if record.license %}
+          <div><dt>License</dt><dd>{{ record.license }}</dd></div>
+{% endif %}
+{% if record.github_id %}
+          <div><dt>Contact</dt><dd><a href="https://github.com/{{ record.github_id }}">@{{ record.github_id }}</a> on GitHub</dd></div>
+{% endif %}
+{% if record.tags %}
+          <div><dt>Keywords</dt><dd>{{ record.tags | join(", ") }}</dd></div>
+{% endif %}
+          <div><dt>Record ID</dt><dd><code>{{ record.id }}</code></dd></div>
+        </dl>
+      </section>
+
+      <footer class="record-actions">
+        <a class="button button-secondary" href="{{ config.repository_url }}/edit/main/registry/scenarios/{{ record.id }}.yaml">Suggest a change</a>
+        <a href="{{ config.repository_url }}/commits/main/registry/scenarios/{{ record.id }}.yaml">View history</a>
+        <a href="{{ config.repository_url }}/blob/main/registry/scenarios/{{ record.id }}.yaml">View as YAML</a>
+      </footer>
+    </article>
+{% endblock %}

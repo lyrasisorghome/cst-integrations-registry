@@ -59,6 +59,12 @@ index_exclude_statuses:
   - Retired
   - Recalled
 
+# Records with these statuses get no page on the registry website. Retired
+# records keep their page (with a notice) so existing links still work;
+# Recalled records are under review for spam or harm, so they aren't shown.
+page_exclude_statuses:
+  - Recalled
+
 # Statuses left out of the Issue Form's dropdown, so only administrators and
 # approvers set them (Recalled marks records under review for spam or harm).
 form_exclude_statuses:

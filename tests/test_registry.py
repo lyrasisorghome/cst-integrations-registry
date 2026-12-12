@@ -4,6 +4,7 @@ import pytest
 import yaml
 
 import pr_comment
+from build_site import Markdown, build_site, format_date
 from build_index import build_index
 from registry_lib import (
     FORM_FIELDS,
@@ -148,7 +149,8 @@ def test_index_excludes_retired_and_adds_system_fields(tmp_path):
 
 def test_bad_config_is_rejected(tmp_path):
     path = tmp_path / "config.yaml"
-    path.write_text("base_url: https://example.org/\nduplicate_title_similarity: 2\nexclude_flagged_from_index: no\n")
+    path.write_text("base_url: https://example.org/\nrepository_url: https://github.com/x/y\n"
+                    "duplicate_title_similarity: 2\nexclude_flagged_from_index: no\n")
     with pytest.raises(RegistryError) as e:
         load_config(path)
     assert str(e.value).count("\n") == 1  # base_url and similarity; "no" is a YAML boolean
@@ -253,3 +255,64 @@ def test_form_must_offer_a_status(tmp_path):
     path.write_text(text.replace(old, "form_exclude_statuses: [Active, Experimental, Deprecated, Retired, Recalled]\n"))
     with pytest.raises(RegistryError, match="at least one status"):
         load_vocabularies(path)
+
+
+ID_C = "9b2f4c1e-3d5a-4e6f-8a7b-0c1d2e3f4a5b"
+SITE_CONFIG = {"base_url": "https://registry.example.org", "repository_url": "https://github.com/example/registry",
+               "exclude_flagged_from_index": False}
+
+
+def build_sample_site(tmp_path):
+    scenarios = tmp_path / "scenarios"
+    scenarios.mkdir()
+    write_record(scenarios, ID_A, title="Active </script><b>linking</b>")
+    write_record(scenarios, ID_B, title="Retired deposit", status="Retired", submitted_by="Library B")
+    write_record(scenarios, ID_C, title="Recalled spam", status="Recalled", submitted_by="Library C")
+    records, problems = load_records(scenarios)
+    assert problems == []
+    output = tmp_path / "site"
+    build_site(records, load_vocabularies(), SITE_CONFIG, output)
+    return output
+
+
+def test_site_pages_follow_status_rules(tmp_path):
+    site = build_sample_site(tmp_path)
+    assert (site / "scenarios" / ID_A / "index.html").exists()
+    assert (site / "scenarios" / ID_B / "index.html").exists()  # Retired: page kept so links work
+    assert not (site / "scenarios" / ID_C).exists()  # Recalled: no page
+    search = (site / "index.html").read_text()
+    assert ID_A in search and ID_B not in search and "Recalled spam" not in search
+    assert "Recalled spam" not in "".join(p.read_text() for p in site.rglob("*.html"))
+    assert [r["id"] for r in json.loads((site / "index.json").read_text())["data"]] == [ID_A]
+    for name in ("about", "contribute"):
+        assert (site / name / "index.html").exists()
+    assert 'href="/assets/site.css"' in (site / "404.html").read_text()
+
+
+def test_site_escapes_record_text(tmp_path):
+    site = build_sample_site(tmp_path)
+    search = (site / "index.html").read_text()
+    assert "<b>linking</b>" not in search
+    data = search.split('id="search-data" type="application/json">')[1].split("</script>")[0]
+    assert json.loads(data)[0]["title"] == "Active </script><b>linking</b>"
+
+
+def test_record_markdown_is_safe():
+    md = Markdown(trusted=False, repository_url="https://github.com/example/registry", heading_offset=2)
+    html = md("# Heading\n\n<script>x</script>\n\n![pixel](https://evil.example/p.png) [bad](javascript:alert(1)) [ok](https://example.org)")
+    assert "<h3>Heading</h3>" in html
+    assert "<script>" not in html and "<img" not in html and 'href="javascript' not in html
+    assert '<a href="https://example.org" rel="nofollow ugc">ok</a>' in html
+
+
+def test_doc_markdown_links_point_to_github():
+    md = Markdown(trusted=True, repository_url="https://github.com/example/registry")
+    html = md("[License](LICENSE) [Site](https://example.org) [Top](#top)\n\n<!-- hidden -->")
+    assert 'href="https://github.com/example/registry/blob/main/LICENSE"' in html
+    assert 'href="https://example.org"' in html and 'href="#top"' in html
+    assert "hidden" in html and "&lt;!--" not in html
+
+
+def test_format_date():
+    assert format_date("2026-05-15T14:30:00Z") == "May 15, 2026"
+    assert format_date("2026-04-01") == "April 1, 2026"

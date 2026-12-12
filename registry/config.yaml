@@ -6,6 +6,10 @@
 # the next time the site is published.
 base_url: https://cstir.lyrasis.org
 
+# The GitHub repository that holds the registry, without a trailing slash. The
+# website links here for submitting, editing, and viewing a record's history.
+repository_url: https://github.com/lyrasisorghome/cst-integrations-registry
+
 # A new or changed record whose title is at least this similar (0 to 1,
 # normalized Levenshtein) to an Active or Experimental record gets a
 # possible-duplicate warning. Warnings never block a submission.

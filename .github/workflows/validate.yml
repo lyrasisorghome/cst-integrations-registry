@@ -75,10 +75,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Build index
-        run: python scripts/build_index.py
+      # Catches template errors before they reach main. The built site is
+      # uploaded so reviewers can download and preview it.
+      - name: Build site
+        run: python scripts/build_site.py
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: registry-index
-          path: registry/index.json
+          name: site-preview
+          path: _site/
+          retention-days: 7
