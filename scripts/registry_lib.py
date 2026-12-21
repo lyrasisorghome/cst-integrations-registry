@@ -118,11 +118,16 @@ def load_vocabularies(path=VOCAB_PATH):
     return data
 
 
-def load_config(path=CONFIG_PATH):
-    """Load config.yaml and check its values. Raises RegistryError on problems."""
+def load_config(path=CONFIG_PATH, overrides=None):
+    """Load config.yaml and check its values. Raises RegistryError on problems.
+
+    overrides is a dict of settings to use instead of the file's; None values
+    are ignored.
+    """
     data = load_yaml(path)
     if not isinstance(data, dict):
         raise RegistryError(f"{Path(path).name}: expected a mapping at the top level")
+    data |= {key: value for key, value in (overrides or {}).items() if value is not None}
 
     errors = []
     for key in ("base_url", "repository_url"):

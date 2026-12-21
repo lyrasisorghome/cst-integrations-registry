@@ -1,6 +1,9 @@
 # Builds the registry website and publishes it to GitHub Pages
 # (cstir.lyrasis.org) on every push to main.
 #
+# The site's links use the URLs of the repository this runs in, so a fork
+# publishes a working copy that links to itself, without changing config.yaml.
+#
 # The custom domain is set in the repository's Settings → Pages, not in a
 # CNAME file. The build stops if any record is invalid, so a bad record never
 # replaces the live site.
@@ -25,6 +28,9 @@ jobs:
   build:
     name: Build site
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read # look up the site's URL
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -38,7 +44,15 @@ jobs:
         run: pip install -r scripts/requirements.txt
 
       - name: Build site
-        run: python scripts/build_site.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          if ! site_url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url); then
+            echo "::error::Couldn't look up the site's URL. Check that Settings → Pages has its source set to GitHub Actions."
+            exit 1
+          fi
+          python scripts/build_site.py --base-url "$site_url" --repository-url "$REPOSITORY_URL"
 
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
