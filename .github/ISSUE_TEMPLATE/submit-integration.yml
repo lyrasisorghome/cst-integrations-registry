@@ -3,8 +3,12 @@
 # Safe to edit: name, description, title, labels, every label/description/
 # placeholder, and the markdown blocks. Reword them freely.
 #
-# Don't change: the id of any field. Automation reads submissions by id, and
-# each id matches a field in registry/schema.json (a test checks this).
+# Each field needs its own label, because automation finds each answer by its
+# label. If you reword a label while submissions are open, update that heading
+# in those issues too, or their next edit will report the field as missing.
+#
+# Don't change: the id of any field. Each id matches a field in
+# registry/schema.json (a test checks this).
 #
 # Don't edit the dropdown options for source_system, target_system,
 # integration_type, protocol, or status. They're copied from

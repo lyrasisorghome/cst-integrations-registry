@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 import yaml
@@ -6,6 +7,16 @@ import yaml
 import pr_comment
 from build_site import Markdown, build_site, format_date
 from build_index import build_index
+from issue_to_record import (
+    build_record,
+    find_problems,
+    is_submission,
+    issue_comment,
+    load_form,
+    parse_answers,
+    split_choices,
+    to_yaml,
+)
 from registry_lib import (
     FORM_FIELDS,
     FORM_ONLY_FIELDS,
@@ -331,3 +342,98 @@ def test_doc_markdown_links_point_to_github():
 def test_format_date():
     assert format_date("2026-05-15T14:30:00Z") == "May 15, 2026"
     assert format_date("2026-04-01") == "April 1, 2026"
+
+
+# Issue Form submissions
+
+ISSUE_PATH = Path(__file__).parent / "fixtures" / "issue.json"  # a real submission
+SCHEMA = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def submission(**replacements):
+    """The sample issue with some answers changed, given as field id=text."""
+    issue, form = json.loads(ISSUE_PATH.read_text(encoding="utf-8")), load_form()
+    answers = parse_answers(issue["body"], form) | replacements
+    issue["body"] = "\n\n".join(f"### {f['attributes']['label']}\n\n{answers[f['id']]}"
+                                for f in form if f["id"] in answers)
+    return issue
+
+
+def convert(**replacements):
+    return build_record(submission(**replacements), load_form(), SCHEMA)
+
+
+def test_form_labels_are_unique():
+    labels = [f["attributes"]["label"] for f in load_form()]
+    assert len(set(labels)) == len(labels)
+
+
+def test_submission_becomes_a_valid_record(tmp_path):
+    issue = json.loads(ISSUE_PATH.read_text(encoding="utf-8"))
+    record = build_record(issue, load_form(), SCHEMA)
+    assert record["title"] == "ArchivesSpace full export to GLaDOS"
+    assert record["target_system"] == ["Other"]
+    assert record["tags"] == ["GLaDOS", "AI", "human", "enrichment"]
+    assert record["submitted_date"] == issue["created_at"]
+    assert "prerequisites" not in record and "confirmations" not in record
+    assert find_problems(record, load_form(), SCHEMA) == []
+    (tmp_path / f"{record['id']}.yaml").write_text(to_yaml(record), encoding="utf-8")
+    records, problems = load_records(tmp_path)
+    assert problems == [] and records[record["id"]][1] == record
+
+
+def test_record_id_survives_edits_but_differs_between_issues():
+    assert convert(title="Something else")["id"] == convert()["id"]
+    other = submission() | {"html_url": "https://github.com/x/y/issues/2"}
+    assert build_record(other, load_form(), SCHEMA)["id"] != convert()["id"]
+
+
+def test_submission_answers_are_normalized():
+    record = convert(github_id="@someone", min_system_versions="- DSpace 7\n\n* DSpace 7\nVIVO 1",
+                     related_scenario_ids=f"https://cstir.lyrasis.org/scenarios/{ID_A.upper()}/",
+                     protocol="REST API, SPARQL")
+    assert record["github_id"] == "someone"
+    assert record["min_system_versions"] == ["DSpace 7", "VIVO 1"]
+    assert record["related_scenario_ids"] == [ID_A]
+    assert record["protocol"] == ["REST API", "SPARQL"]
+    assert convert(github_id="_No response_")["github_id"] == "ryanttb"
+    assert split_choices("B, C, A, nope", ["A", "B, C"]) == ["B, C", "A", "nope"]
+
+
+def test_submission_text_cannot_change_other_fields():
+    text = "First line: # not a comment\n### Status\n\nActive\nflagged: true\n---\n### Prerequisites\nnone"
+    record = convert(description=text)
+    assert record["description"] == text and record["status"] == "Experimental"
+    assert yaml.safe_load(to_yaml(record))["description"] == text
+    issue = submission(description=text)
+    issue["body"] = issue["body"].replace("\n", "\r\n")
+    assert build_record(issue, load_form(), SCHEMA)["description"] == text
+
+
+def test_submission_problems_use_form_labels(tmp_path):
+    record = convert(title="Hi", license="do what you like!", documentation_url="example.org",
+                     last_verified_date="last week", protocol="Telepathy", description="_No response_",
+                     related_scenario_ids=ID_B)
+    assert dict(find_problems(record, load_form(), SCHEMA, tmp_path)) == {
+        "Integration name": "must be at least 5 characters",
+        "Description": "is required",
+        "Protocol(s)": '"Telepathy" isn\'t one of the choices',
+        "Documentation URL": "must be a full web address starting with http:// or https://",
+        "Related registry records": f"there's no record with the ID {ID_B}",
+        "Last verified": "must be a date written as YYYY-MM-DD",
+        "License": "must be an SPDX license identifier, such as CC-BY-4.0 or MIT",
+    }
+
+
+def test_issues_without_the_form_are_ignored():
+    form = load_form()
+    for body in (None, "", "The search page is broken.\n\n### Description\n\nIt fails."):
+        assert not is_submission(parse_answers(body, form), form)
+    assert is_submission(parse_answers(submission()["body"], form), form)
+
+
+def test_issue_comment():
+    assert "ready for review in #7" in issue_comment("sam", [], 7)
+    comment = issue_comment("sam", [("Protocol(s)", '"@org/team" isn\'t one of the choices')], 7)
+    assert "1 thing needs fixing" in comment and "@org" not in comment
+    assert "no longer update it" in issue_comment("sam", [], 7, locked=True)

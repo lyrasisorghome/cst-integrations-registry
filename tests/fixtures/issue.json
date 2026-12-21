@@ -1,0 +1,10 @@
+{
+  "number": 1,
+  "html_url": "https://github.com/ryanttb/cst-integrations-registry/issues/1",
+  "created_at": "2026-12-21T18:59:24Z",
+  "title": "[Integration]: ArchivesSpace export to GLaDOS",
+  "body": "### Integration name\n\nArchivesSpace full export to GLaDOS\n\n### Institution\n\nAperture Science\n\n### Status\n\nExperimental\n\n### Description\n\nThis is a way to preserve your institutional knowledge in the final operating system for humanity...for testing purposes.\n\n### Source system(s)\n\nArchivesSpace\n\n### Target system(s)\n\nOther\n\n### Integration type\n\nDeposit\n\n### Protocol(s)\n\nOther\n\n### Minimum versions tested\n\nArchivesSpace 3.4\nGLaDOS 2.0\n\n### Main versions in use\n\nArchivesSpace 3.4\nGLaDOS 2.0\n\n### Prerequisites\n\n_No response_\n\n### Configuration notes\n\n_No response_\n\n### Code repository URL\n\n_No response_\n\n### Documentation URL\n\n_No response_\n\n### Related specification URL\n\n_No response_\n\n### Source system profile URL\n\n_No response_\n\n### Target system profile URL\n\n_No response_\n\n### Keywords\n\nGLaDOS\nAI\nhuman\nenrichment\n\n### Related registry records\n\n_No response_\n\n### Last verified\n\n2026-12-21\n\n### License\n\n_No response_\n\n### GitHub username for questions\n\nryanttb\n\n### Before you submit\n\n- [x] This submission doesn't include passwords, API keys, internal URLs, or other private information.\n- [x] I searched the registry and this integration isn't already listed.",
+  "user": {
+    "login": "ryanttb"
+  }
+}
