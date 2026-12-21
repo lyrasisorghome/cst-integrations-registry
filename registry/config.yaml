@@ -4,10 +4,15 @@
 # Each record's record_url is built from it as {base_url}/scenarios/{id}/
 # record_url isn't stored in the records, so changing this updates every link
 # the next time the site is published.
+#
+# The Publish site workflow uses the URL in the repository's Settings → Pages
+# instead of this one, so that forks link to themselves. This is used for local
+# and preview builds; keep the two the same.
 base_url: https://cstir.lyrasis.org
 
 # The GitHub repository that holds the registry, without a trailing slash. The
 # website links here for submitting, editing, and viewing a record's history.
+# On GitHub, the workflows use the URL of the repository they run in instead.
 repository_url: https://github.com/lyrasisorghome/cst-integrations-registry
 
 # A new or changed record whose title is at least this similar (0 to 1,

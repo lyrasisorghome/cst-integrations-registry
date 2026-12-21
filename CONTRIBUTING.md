@@ -20,7 +20,7 @@ You'll need a free [GitHub account](https://github.com/signup).
 
 ### Issue Form (recommended)
 
-1. Open the [Submit an integration scenario](https://github.com/lyrasisorghome/cst-integrations-registry/issues/new?template=submit-integration.yml) form.
+1. Open the [Submit an integration scenario](../../issues/new?template=submit-integration.yml) form.
 2. Fill in the required fields (marked with a red asterisk) and any others you can.
 3. Select **Create**.
 

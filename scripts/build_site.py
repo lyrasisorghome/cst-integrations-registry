@@ -24,6 +24,7 @@ import shutil
 import sys
 from datetime import date, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markdown_it import MarkdownIt
@@ -182,8 +183,9 @@ def build_site(records, vocab, config, output=OUTPUT_DIR):
         body = doc_markdown((ROOT / source).read_text(encoding="utf-8"))
         write(f"{name}/index.html", "doc.html", "../", f"{name}/", page=name, title=title, body=body)
 
-    # GitHub Pages serves 404.html at any depth, so it uses root-relative URLs.
-    write("404.html", "404.html", "/", "404.html", page="404")
+    # GitHub Pages serves 404.html at any depth, so its links start from the
+    # site's root: "/" on a custom domain, "/{repository}/" on github.io.
+    write("404.html", "404.html", f"{urlsplit(config['base_url']).path}/", "404.html", page="404")
 
     with open(output / "index.json", "w", encoding="utf-8") as f:
         json.dump(index, f, indent=2, ensure_ascii=False)
@@ -192,15 +194,23 @@ def build_site(records, vocab, config, output=OUTPUT_DIR):
     return index, pages
 
 
+def strip_slash(url):
+    return url.rstrip("/")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--output", default=OUTPUT_DIR, type=Path, help=f"where to build the site (default: {OUTPUT_DIR})")
     parser.add_argument("--scenarios", default=SCENARIOS_DIR, type=Path,
                         help="directory of records to build from, e.g. sample records for a preview")
+    parser.add_argument("--base-url", type=strip_slash, help="the site's URL, instead of base_url in config.yaml")
+    parser.add_argument("--repository-url", type=strip_slash,
+                        help="the GitHub repository's URL, instead of repository_url in config.yaml")
     args = parser.parse_args()
 
     try:
-        vocab, config = load_vocabularies(), load_config()
+        vocab = load_vocabularies()
+        config = load_config(overrides={"base_url": args.base_url, "repository_url": args.repository_url})
     except RegistryError as e:
         print(f"Registry error:\n{e}", file=sys.stderr)
         return 1

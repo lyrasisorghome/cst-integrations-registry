@@ -156,6 +156,14 @@ def test_bad_config_is_rejected(tmp_path):
     assert str(e.value).count("\n") == 1  # base_url and similarity; "no" is a YAML boolean
 
 
+def test_config_overrides():
+    config = load_config(overrides={"base_url": "https://example.github.io/registry", "repository_url": None})
+    assert config["base_url"] == "https://example.github.io/registry"
+    assert config["repository_url"] == load_config()["repository_url"]
+    with pytest.raises(RegistryError, match="base_url"):
+        load_config(overrides={"base_url": ""})
+
+
 FORM = """\
 name: Submit an integration
 body:
@@ -262,7 +270,7 @@ SITE_CONFIG = {"base_url": "https://registry.example.org", "repository_url": "ht
                "exclude_flagged_from_index": False}
 
 
-def build_sample_site(tmp_path):
+def build_sample_site(tmp_path, config=SITE_CONFIG):
     scenarios = tmp_path / "scenarios"
     scenarios.mkdir()
     write_record(scenarios, ID_A, title="Active </script><b>linking</b>")
@@ -271,7 +279,7 @@ def build_sample_site(tmp_path):
     records, problems = load_records(scenarios)
     assert problems == []
     output = tmp_path / "site"
-    build_site(records, load_vocabularies(), SITE_CONFIG, output)
+    build_site(records, load_vocabularies(), config, output)
     return output
 
 
@@ -287,6 +295,13 @@ def test_site_pages_follow_status_rules(tmp_path):
     for name in ("about", "contribute"):
         assert (site / name / "index.html").exists()
     assert 'href="/assets/site.css"' in (site / "404.html").read_text()
+
+
+def test_site_under_a_subpath(tmp_path):
+    site = build_sample_site(tmp_path, SITE_CONFIG | {"base_url": "https://example.github.io/registry"})
+    missing = (site / "404.html").read_text()
+    assert 'href="/registry/assets/site.css"' in missing and 'href="/registry/about/"' in missing
+    assert 'href="/assets/' not in missing
 
 
 def test_site_escapes_record_text(tmp_path):
