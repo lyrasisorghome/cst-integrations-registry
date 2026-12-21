@@ -38,6 +38,7 @@ from registry_lib import (
     ISSUE_TEMPLATE_DIR,
     SCENARIOS_DIR,
     SCHEMA_PATH,
+    format_hint,
     load_yaml,
 )
 
@@ -47,14 +48,6 @@ NO_RESPONSE = "_No response_"  # what GitHub writes for a field left blank
 
 _UUID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
 _BULLET = re.compile(r"^[-*+]\s+")
-
-# Plain-language versions of errors that would otherwise quote a pattern.
-FIELD_HINTS = {
-    "license": "must be an SPDX license identifier, such as CC-BY-4.0 or MIT",
-    "github_id": "must be a GitHub username",
-    "related_scenario_ids": "must be registry record IDs, one per line",
-}
-
 
 def load_form(path=FORM_PATH):
     """The form's fields in order, without its text blocks."""
@@ -144,20 +137,16 @@ def to_yaml(record):
     return yaml.dump(record, Dumper=_RecordDumper, sort_keys=False, allow_unicode=True, width=4096)
 
 
-def _explain(error, field):
+def _explain(error):
     """A schema error in words that make sense to someone filling in the form."""
-    if field in FIELD_HINTS and error.validator in ("pattern", "format"):
-        return FIELD_HINTS[field]
+    if hint := format_hint(error):
+        return hint
     if error.validator == "enum":
         return f'"{error.instance}" isn\'t one of the choices'
     if error.validator == "minLength":
         return f"must be at least {error.validator_value} characters"
     if error.validator == "maxLength":
         return f"must be {error.validator_value} characters or fewer"
-    if error.validator == "format" and error.validator_value == "date":
-        return "must be a date written as YYYY-MM-DD"
-    if error.validator in ("pattern", "format"):
-        return "must be a full web address starting with http:// or https://"
     return error.message
 
 
@@ -171,7 +160,7 @@ def find_problems(record, form, schema, scenarios_dir=SCENARIOS_DIR):
     for error in validator.iter_errors(record):
         if error.absolute_path:
             field = error.absolute_path[0]
-            problems.setdefault(field, []).append(_explain(error, field))
+            problems.setdefault(field, []).append(_explain(error))
     for rid in record.get("related_scenario_ids", []):
         if _UUID.fullmatch(rid) and not (Path(scenarios_dir) / f"{rid}.yaml").exists():
             problems.setdefault("related_scenario_ids", []).append(f"there's no record with the ID {rid}")

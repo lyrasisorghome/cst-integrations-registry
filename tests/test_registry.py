@@ -437,3 +437,13 @@ def test_issue_comment():
     comment = issue_comment("sam", [("Protocol(s)", '"@org/team" isn\'t one of the choices')], 7)
     assert "1 thing needs fixing" in comment and "@org" not in comment
     assert "no longer update it" in issue_comment("sam", [], 7, locked=True)
+
+
+def test_schema_errors_are_explained_without_patterns(tmp_path):
+    path = write_record(tmp_path)
+    path.write_text(path.read_text() + "license: do what you like!\ndocumentation_url: example.org\n")
+    _, problems = load_records(tmp_path)
+    assert messages(problems) == [
+        "documentation_url: must be a full web address starting with http:// or https://",
+        "license: must be an SPDX license identifier, such as CC-BY-4.0 or MIT",
+    ]
