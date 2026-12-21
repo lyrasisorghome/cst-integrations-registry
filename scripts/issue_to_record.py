@@ -195,6 +195,7 @@ Closes #{issue['number']}
 
 ## For approvers
 
+- GitHub holds the checks on pull requests made by automation. Select **Approve workflows to run** below to start them; you'll need to do this again after each update. The checks must pass before merging.
 - To ask a question, comment here. The submitter is notified.
 - To make a small correction, edit `registry/scenarios/{record['id']}.yaml` in this pull request.
 - The submitter can make changes by editing the issue, which updates this pull request. That stops once someone edits the files here directly, so their changes aren't overwritten.

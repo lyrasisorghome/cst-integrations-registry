@@ -3,10 +3,16 @@
 # There's no paths filter on purpose: this is a required check on main, and a
 # required check that doesn't run would leave unrelated PRs blocked.
 #
-# workflow_dispatch lets the Sync vocabularies workflow re-run this check after
-# it commits to a PR branch (commits made with GITHUB_TOKEN don't trigger
-# workflows). On pull requests, the problems found are uploaded for the Comment
-# on pull request workflow.
+# workflow_dispatch lets anyone with write access run it on a branch by hand
+# (Actions → Validate registry → Run workflow). A manual run doesn't count as
+# the pull request's required check.
+#
+# On pull requests made or updated by a workflow (Issue Form submissions and
+# Sync vocabularies), GitHub holds this run until someone with write access
+# approves it on the pull request.
+#
+# On pull requests, the problems found are uploaded for the Comment on pull
+# request workflow.
 
 name: Validate registry
 

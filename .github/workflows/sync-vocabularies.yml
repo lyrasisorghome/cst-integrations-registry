@@ -14,7 +14,6 @@ on:
 
 permissions:
   contents: write # push the synced files to the PR branch
-  actions: write # re-run Validate registry on the new commit
 
 concurrency:
   group: sync-vocabularies-${{ github.event.pull_request.number }}
@@ -40,11 +39,11 @@ jobs:
       - name: Sync from vocabularies.yaml
         run: python scripts/sync_vocabularies.py
 
-      # Commits pushed with GITHUB_TOKEN don't trigger workflows, so start the
-      # required Validate registry check on the new commit directly.
-      - name: Commit and re-run validation
+      # GitHub holds the checks on a commit pushed by a workflow until someone
+      # with write access selects "Approve workflows to run" on the PR. Their
+      # results show on the PR, but Comment on pull request doesn't run for them.
+      - name: Commit
         env:
-          GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
           if git diff --quiet; then
@@ -55,4 +54,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -am "Sync schema and Issue Forms with vocabularies.yaml"
           git push origin "HEAD:refs/heads/$HEAD_REF"
-          gh workflow run validate.yml --ref "$HEAD_REF"
+          echo "::notice::Pushed the synced files. Select \"Approve workflows to run\" on the pull request to check them."

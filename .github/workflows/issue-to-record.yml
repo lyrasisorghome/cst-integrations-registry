@@ -8,6 +8,12 @@
 # Needs Settings → Actions → General → "Allow GitHub Actions to create and
 # approve pull requests".
 #
+# GitHub holds the pull request's checks (Validate registry) until someone with
+# write access selects "Approve workflows to run" on it, because the pull
+# request was made by a workflow. Approvers do that as part of their review.
+# The submitter doesn't have to wait: the comment on the issue lists anything
+# that needs fixing.
+#
 # Submissions are untrusted: the issue is fetched to a file and read by
 # scripts/issue_to_record.py. Never put issue text in a run: block with ${{ }}.
 
@@ -21,7 +27,6 @@ permissions:
   contents: write # push the record to a branch
   pull-requests: write
   issues: write # comment on the issue
-  actions: write # start Validate registry on the branch
 
 # One run at a time per issue. Each run reads the latest version of the issue.
 concurrency:
@@ -105,9 +110,6 @@ jobs:
                 -f "head=$branch" -f "base=$BASE" -F "body=@$RUNNER_TEMP/pr/pr_body.md" --jq .number)
               created=true
             fi
-            # Pushes made with GITHUB_TOKEN don't trigger workflows, so start
-            # the required check directly.
-            gh workflow run validate.yml --repo "$REPO" --ref "$branch"
           fi
           {
             echo "number=$pr"
@@ -116,8 +118,8 @@ jobs:
             echo "created=$created"
           } >> "$GITHUB_OUTPUT"
 
-      # Comment on pull request only runs for pull requests opened by people,
-      # so post the same validation comment here.
+      # The Comment on pull request workflow doesn't run for checks a workflow
+      # started, even once they're approved, so post the same comment here.
       - name: Comment on the pull request
         if: steps.pr.outputs.changed == 'true'
         env:
