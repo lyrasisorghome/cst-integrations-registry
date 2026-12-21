@@ -1,0 +1,156 @@
+# Turns an Issue Form submission into a pull request that adds its record, and
+# comments on the issue with a link and anything that needs fixing.
+#
+# Editing the issue updates the pull request, until someone edits the pull
+# request's files directly. Issues that weren't written with the form are
+# ignored.
+#
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and
+# approve pull requests".
+#
+# GitHub holds the pull request's checks (Validate registry) until someone with
+# write access selects "Approve workflows to run" on it, because the pull
+# request was made by a workflow. Approvers do that as part of their review.
+# The submitter doesn't have to wait: the comment on the issue lists anything
+# that needs fixing.
+#
+# Submissions are untrusted: the issue is fetched to a file and read by
+# scripts/issue_to_record.py. Never put issue text in a run: block with ${{ }}.
+
+name: Create record from issue
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: write # push the record to a branch
+  pull-requests: write
+  issues: write # comment on the issue
+
+# One run at a time per issue. Each run reads the latest version of the issue.
+concurrency:
+  group: issue-to-record-${{ github.event.issue.number }}
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  ISSUE: ${{ github.event.issue.number }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  create:
+    name: Create record
+    if: github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0 # needed to see who has edited the branch
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: scripts/requirements*.txt
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Convert the submission
+        id: convert
+        run: |
+          gh api "repos/$REPO/issues/$ISSUE" > "$RUNNER_TEMP/issue.json"
+          python scripts/issue_to_record.py convert "$RUNNER_TEMP/issue.json" --output "$RUNNER_TEMP/pr"
+
+      - name: Create or update the pull request
+        id: pr
+        if: steps.convert.outputs.submission == 'true'
+        env:
+          RECORD: ${{ steps.convert.outputs.path }}
+          OWNER: ${{ github.repository_owner }}
+          BASE: ${{ github.event.repository.default_branch }}
+          ACTION: ${{ github.event.action }}
+          BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          branch="submission/issue-$ISSUE"
+          prs="repos/$REPO/pulls?head=$OWNER:$branch"
+          pr=$(gh api "$prs&state=open" --jq '.[0].number // empty')
+          if [ -z "$pr" ] && [ "$ACTION" != "reopened" ] \
+              && [ -n "$(gh api "$prs&state=closed" --jq '.[0].number // empty')" ]; then
+            echo "The pull request for this issue was closed. Reopen the issue to create a new one."
+            exit 0
+          fi
+
+          # The branch is rebuilt from main, so the record is always checked
+          # against the current schema. Leave it alone if a person has
+          # committed to it; merges from main don't count.
+          remote="refs/remotes/origin/$branch"
+          locked=false changed=true created=false
+          if [ -n "$pr" ] && git show-ref --verify --quiet "$remote"; then
+            if git log --no-merges --format=%ae "HEAD..$remote" | grep -vqxF "$BOT_EMAIL"; then
+              locked=true changed=false
+            elif [ "$GITHUB_RUN_ATTEMPT" = 1 ] && git show "$remote:$RECORD" 2>/dev/null | cmp -s - "$RECORD"; then
+              changed=false
+            fi
+          fi
+
+          if [ "$changed" = true ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "$BOT_EMAIL"
+            git switch -c "$branch" --no-track
+            git add "$RECORD"
+            git commit -m "Add record from issue #$ISSUE"
+            git push --force origin "HEAD:refs/heads/$branch"
+            if [ -n "$pr" ]; then
+              gh api -X PATCH "repos/$REPO/pulls/$pr" -f "title=$(cat "$RUNNER_TEMP/pr/pr_title.txt")" > /dev/null
+            else
+              pr=$(gh api "repos/$REPO/pulls" -f "title=$(cat "$RUNNER_TEMP/pr/pr_title.txt")" \
+                -f "head=$branch" -f "base=$BASE" -F "body=@$RUNNER_TEMP/pr/pr_body.md" --jq .number)
+              created=true
+            fi
+          fi
+          {
+            echo "number=$pr"
+            echo "locked=$locked"
+            echo "changed=$changed"
+            echo "created=$created"
+          } >> "$GITHUB_OUTPUT"
+
+      # The Comment on pull request workflow doesn't run for checks a workflow
+      # started, even once they're approved, so post the same comment here.
+      - name: Comment on the pull request
+        if: steps.pr.outputs.changed == 'true'
+        env:
+          RECORD: ${{ steps.convert.outputs.path }}
+          PR: ${{ steps.pr.outputs.number }}
+          CREATED: ${{ steps.pr.outputs.created }}
+        run: |
+          args=(--run-url "$RUN_URL")
+          if [ "$CREATED" = true ]; then args+=(--skip-if-clean); fi
+          python scripts/validate_registry.py --changed "$RECORD" --report "$RUNNER_TEMP/report.json" || true
+          python scripts/pr_comment.py "$RUNNER_TEMP/report.json" "${args[@]}" > "$RUNNER_TEMP/pr_comment.md"
+          scripts/upsert_comment.sh "$PR" "$RUNNER_TEMP/pr_comment.md"
+
+      - name: Comment on the issue
+        if: steps.pr.outputs.number
+        env:
+          PR: ${{ steps.pr.outputs.number }}
+          LOCKED: ${{ steps.pr.outputs.locked }}
+        run: |
+          args=(--pr "$PR")
+          if [ "$LOCKED" = true ]; then args+=(--locked); fi
+          python scripts/issue_to_record.py comment "$RUNNER_TEMP/issue.json" "${args[@]}" > "$RUNNER_TEMP/issue_comment.md"
+          scripts/upsert_comment.sh "$ISSUE" "$RUNNER_TEMP/issue_comment.md"
+
+      # Without this, a failed run would leave the submission sitting unseen.
+      - name: Report a failure on the issue
+        if: failure()
+        env:
+          ADMINS: ${{ github.repository_owner }}/registry-admins
+        run: |
+          printf '%s\n' "<!-- registry-submission-failed -->" \
+            "Something went wrong while creating a pull request for this issue. Your submission is safe here, and there's nothing you need to do." \
+            "" "@$ADMINS: see [the failed run]($RUN_URL). Once it's fixed, re-run it from that page." > "$RUNNER_TEMP/failed.md"
+          scripts/upsert_comment.sh "$ISSUE" "$RUNNER_TEMP/failed.md"

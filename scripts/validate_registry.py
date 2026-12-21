@@ -30,6 +30,7 @@ from registry_lib import (
     SCENARIOS_DIR,
     SCHEMA_PATH,
     RegistryError,
+    format_hint,
     load_config,
     load_yaml,
 )
@@ -90,9 +91,13 @@ def load_records(scenarios_dir=SCENARIOS_DIR, schema_path=SCHEMA_PATH):
             continue
         records[path.stem] = (path, record)
 
+        seen = set()  # a bad URL breaks two rules, with the same plain-language message
         for err in sorted(validator.iter_errors(record), key=lambda e: [str(p) for p in e.absolute_path]):
-            where = field_path(err.absolute_path)
-            problems.append(Problem("error", path, "Schema error", f"{where}: {err.message}" if where else err.message))
+            where, message = field_path(err.absolute_path), format_hint(err) or err.message
+            message = f"{where}: {message}" if where else message
+            if message not in seen:
+                seen.add(message)
+                problems.append(Problem("error", path, "Schema error", message))
 
         record_id = record.get("id")
         if isinstance(record_id, str) and record_id != path.stem:

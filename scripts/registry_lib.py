@@ -38,6 +38,30 @@ SYSTEM_FIELDS = {"id", "submitted_date", "updated_date", "edited_by", "record_ur
 FORM_ONLY_FIELDS = {"confirmations"}
 
 
+# Plain-language versions of schema errors that would otherwise quote a regular
+# expression or a format name.
+FIELD_HINTS = {
+    "id": "must be a lowercase UUID",
+    "license": "must be an SPDX license identifier, such as CC-BY-4.0 or MIT",
+    "github_id": "must be a GitHub username",
+    "related_scenario_ids": "must be registry record IDs (lowercase UUIDs)",
+}
+
+
+def format_hint(error):
+    """A plain-language message for a pattern or format error from jsonschema, or None."""
+    if error.validator not in ("pattern", "format") or not error.absolute_path:
+        return None
+    field = error.absolute_path[0]
+    if field in FIELD_HINTS:
+        return FIELD_HINTS[field]
+    if error.validator == "format" and error.validator_value == "date":
+        return "must be a date written as YYYY-MM-DD"
+    if error.validator == "format" and error.validator_value == "date-time":
+        return "must be a date and time, such as 2026-05-15T14:30:00Z"
+    return "must be a full web address starting with http:// or https://"
+
+
 class RegistryError(Exception):
     """A problem with the registry's own configuration files."""
 

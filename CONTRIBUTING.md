@@ -24,7 +24,7 @@ You'll need a free [GitHub account](https://github.com/signup).
 2. Fill in the required fields (marked with a red asterisk) and any others you can.
 3. Select **Create**.
 
-Approvers for each system you named are notified and review your submission.
+Automation turns your submission into a record, opens a pull request for it, and comments on your issue with a link. If something needs fixing, the comment says what. To fix or change anything, edit the text of your issue, and the pull request updates.
 
 ### Pull request
 
